@@ -448,6 +448,23 @@ namespace StarterAssets
             _externalVelocity += impulse;
         }
 
+        public void Teleport(Vector3 position)
+        {
+            bool controllerEnabled = _controller.enabled;
+            _controller.enabled = false;
+            transform.position = position;
+            _controller.enabled = controllerEnabled;
+
+            _speed = 0f;
+            _verticalVelocity = 0f;
+            _externalVelocity = Vector3.zero;
+            _airMoveVelocity = Vector3.zero;
+            _jumpTimeoutDelta = JumpTimeout;
+            _fallTimeoutDelta = FallTimeout;
+            GroundedCheck();
+            _wasGrounded = Grounded;
+        }
+
         public Vector3 CurrentVelocity => _controller.velocity;
 
         private void OnControllerColliderHit(ControllerColliderHit hit)

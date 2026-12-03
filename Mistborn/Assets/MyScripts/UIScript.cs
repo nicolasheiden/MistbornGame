@@ -17,6 +17,7 @@ public class UIScript : MonoBehaviour
     public bool IsPauseMenuActive = false;
     [SerializeField] private Slider SensitivitySlider;
     [SerializeField] private Image QuitButton;
+    [SerializeField] private Image RestartButton;
 
     [SerializeField] private List<GameObject> UIElements; //List of UI elements you can select
     public GameObject SelectedUIElement;
@@ -26,8 +27,12 @@ public class UIScript : MonoBehaviour
     [SerializeField] TextMeshProUGUI SensitivityValueText;
     private int selectedIndex = -1;
     private CursorLockMode cursorLockBeforePause;
+    private Vector3 playerStartPosition;
+    private bool hasPlayerStartPosition;
     public Sprite QuitButtonDefault;
     public Sprite QuitButtonHighlighted;
+    public Sprite RestartButtonDefault;
+    public Sprite RestartButtonHighlighted;
 
     // Opens or closes the pause menu, freezing time, gameplay input and the cursor lock to match.
     public void TogglePauseMenu()
@@ -75,6 +80,16 @@ public class UIScript : MonoBehaviour
     // Resets the menu selection and shows the starting coin count.
     void Start()
     {
+        if (thirdPersonController != null)
+        {
+            playerStartPosition = thirdPersonController.transform.position;
+            hasPlayerStartPosition = true;
+        }
+        else
+        {
+            Debug.LogError("Cannot save the player's starting position without a ThirdPersonController.", this);
+        }
+
         ClearSelection();
         SetStartCoinCount();
 
@@ -102,6 +117,13 @@ public class UIScript : MonoBehaviour
             return;
         }
 
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+            IsHovered(RestartButton.rectTransform, Mouse.current.position.ReadValue()))
+        {
+            RestartPlayer();
+            return;
+        }
+
         if (Gamepad.current == null)
             return;
 
@@ -110,6 +132,11 @@ public class UIScript : MonoBehaviour
         if (pad.buttonSouth.wasPressedThisFrame && SelectedUIElement == QuitButton.gameObject)
         {
             TogglePauseMenu();
+            return;
+        }
+        if (pad.buttonSouth.wasPressedThisFrame && SelectedUIElement == RestartButton.gameObject)
+        {
+            RestartPlayer();
             return;
         }
 
@@ -133,6 +160,21 @@ public class UIScript : MonoBehaviour
             if (pad.leftTrigger.wasPressedThisFrame)
                 SensitivitySlider.value -= SliderAdjustJump;
         }
+    }
+
+    private void RestartPlayer()
+    {
+        if (!hasPlayerStartPosition || thirdPersonController == null || allomancy == null)
+        {
+            Debug.LogError("Cannot restart the player without a saved position and player references.", this);
+            return;
+        }
+
+        allomancy.StopIronPull();
+        thirdPersonController.Teleport(playerStartPosition);
+        allomancy.coinCount = allomancy.maxCoinCount;
+        UpdateCoinCount();
+        TogglePauseMenu();
     }
 
     // Shows the player's current coin count.
@@ -183,7 +225,7 @@ public class UIScript : MonoBehaviour
         UpdateSelectionVisuals();
     }
 
-    // Selects the slider or Quit button under the mouse, or clears the selection.
+    // Selects the slider or button under the mouse, or clears the selection.
     // Only reacts when the mouse moves so it doesn't override gamepad selection.
     private void HandleMouseHover()
     {
@@ -194,6 +236,8 @@ public class UIScript : MonoBehaviour
 
         if (IsHovered((RectTransform)SensitivitySlider.transform, mousePosition))
             SelectElement(UIElements.IndexOf(SensitivitySlider.gameObject));
+        else if (IsHovered(RestartButton.rectTransform, mousePosition))
+            SelectElement(UIElements.IndexOf(RestartButton.gameObject));
         else if (IsHovered(QuitButton.rectTransform, mousePosition))
             SelectElement(UIElements.IndexOf(QuitButton.gameObject));
         else
@@ -216,7 +260,7 @@ public class UIScript : MonoBehaviour
         UpdateSelectionVisuals();
     }
 
-    // Shows the slider border and Quit button highlight for whichever element is selected.
+    // Shows the slider border or button highlight for whichever element is selected.
     private void UpdateSelectionVisuals()
     {
         SensSelectedBorder.enabled = SelectedUIElement != null && SelectedUIElement == SensitivitySlider.gameObject;
@@ -225,6 +269,11 @@ public class UIScript : MonoBehaviour
         Sprite quitSprite = quitSelected ? QuitButtonHighlighted : QuitButtonDefault;
         if (quitSprite != null)
             QuitButton.sprite = quitSprite;
+
+        bool restartSelected = SelectedUIElement != null && SelectedUIElement == RestartButton.gameObject;
+        Sprite restartSprite = restartSelected ? RestartButtonHighlighted : RestartButtonDefault;
+        if (restartSprite != null)
+            RestartButton.sprite = restartSprite;
     }
 
 }
